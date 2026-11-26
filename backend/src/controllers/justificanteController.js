@@ -60,11 +60,9 @@ async function crear(req, res) {
   const { fecha_inicio, fecha_fin, motivo } = req.body;
 
   if (!fecha_inicio || !fecha_fin) {
-    if (req.file) fs.unlink(req.file.path, () => {});
     return res.status(400).json({ error: 'Seleccione un rango de fechas válido' });
   }
   if (!motivo || !motivo.trim()) {
-    if (req.file) fs.unlink(req.file.path, () => {});
     return res.status(400).json({ error: 'Ingrese el motivo de la solicitud' });
   }
   if (!req.file) {
@@ -72,31 +70,44 @@ async function crear(req, res) {
   }
   const ext = path.extname(req.file.originalname).toLowerCase();
   if (!EXTENSIONES_EVIDENCIA.includes(ext)) {
-    fs.unlink(req.file.path, () => {});
     return res.status(400).json({ error: 'Adjunte evidencia en PDF, JPG o PNG' });
   }
   if (fecha_fin < fecha_inicio) {
-    fs.unlink(req.file.path, () => {});
     return res.status(400).json({ error: 'Seleccione un rango de fechas válido' });
   }
   if (!dentroDe72Horas(fecha_inicio)) {
-    fs.unlink(req.file.path, () => {});
     return res.status(400).json({ error: 'No es posible justificar, no hay inasistencia reciente' });
   }
 
   const [alumnoRows] = await pool.query('SELECT id_alumno FROM alumno WHERE id_usuario = ?', [req.user.id_usuario]);
   if (alumnoRows.length === 0) {
-    fs.unlink(req.file.path, () => {});
     return res.status(404).json({ error: 'No se encontró el registro de alumno asociado a su cuenta' });
   }
   const idAlumno = alumnoRows[0].id_alumno;
 
   const folio = genFolio();
-  const [result] = await pool.query(
-    `INSERT INTO justificante (folio, id_alumno, fecha_inicio, fecha_fin, motivo, archivo_adjunto, id_usuario_creador)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [folio, idAlumno, fecha_inicio, fecha_fin, motivo, req.file.filename, req.user.id_usuario]
-  );
+  const nombreArchivo = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+  const tipoMime = ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg';
+  const conn = await pool.getConnection();
+  let result;
+  try {
+    await conn.beginTransaction();
+    [result] = await conn.query(
+      `INSERT INTO justificante (folio, id_alumno, fecha_inicio, fecha_fin, motivo, archivo_adjunto, id_usuario_creador)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [folio, idAlumno, fecha_inicio, fecha_fin, motivo, nombreArchivo, req.user.id_usuario]
+    );
+    await conn.query(
+      'INSERT INTO justificante_archivo (id_justificante, tipo_mime, datos) VALUES (?, ?, ?)',
+      [result.insertId, tipoMime, req.file.buffer]
+    );
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
+  }
 
   await registrarBitacora(req.user.id_usuario, 'SOLICITAR_JUSTIFICANTE', `Folio ${folio}`);
   res.status(201).json({ id_justificante: result.insertId, folio, estatus: 'Pendiente' });
@@ -145,7 +156,17 @@ async function obtenerEvidencia(req, res) {
     return res.status(403).json({ error: 'No tiene permiso para ver esta evidencia' });
   }
 
-  const rutaArchivo = path.join(CARPETA_EVIDENCIAS, rows[0].archivo_adjunto);
+  // Evidencias nuevas: se leen de la base de datos
+  const [guardado] = await pool.query('SELECT tipo_mime, datos FROM justificante_archivo WHERE id_justificante = ?', [req.params.id]);
+  if (guardado.length > 0) {
+    res.set('Content-Type', guardado[0].tipo_mime);
+    res.set('Content-Disposition', 'inline');
+    res.set('Cache-Control', 'private, no-store');
+    return res.send(guardado[0].datos);
+  }
+
+  // Evidencias antiguas (anteriores a este cambio): estaban en el disco
+  const rutaArchivo = path.join(CARPETA_EVIDENCIAS, path.basename(rows[0].archivo_adjunto));
   if (!fs.existsSync(rutaArchivo)) {
     return res.status(404).json({ error: 'El archivo de evidencia ya no está disponible' });
   }

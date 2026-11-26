@@ -1,0 +1,37 @@
+# Despliegue gratuito en Render (Blueprint). Uso: Render -> New -> Blueprint -> elige tu repositorio de GitHub.
+# Los valores con "sync: false" los escribes tú en el panel de Render (son secretos).
+services:
+  - type: web
+    name: sicaj
+    runtime: node
+    plan: free
+    buildCommand: cd backend && npm install
+    startCommand: cd backend && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: TZ
+        value: America/Mexico_City
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_REMITENTE
+        sync: false
+      - key: BREVO_NOMBRE
+        value: "SICAJ - Secundaria Técnica 9"

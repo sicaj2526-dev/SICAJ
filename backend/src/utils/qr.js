@@ -38,6 +38,14 @@ async function asegurarEsquemaQR() {
     return r[0] || null;
   };
 
+  // Evidencias de los justificantes: se guardan en la base de datos (los hostings gratuitos borran los archivos del disco)
+  await pool.query(`CREATE TABLE IF NOT EXISTS justificante_archivo (
+    id_justificante INT NOT NULL PRIMARY KEY,
+    tipo_mime VARCHAR(100) NOT NULL,
+    datos MEDIUMBLOB NOT NULL,
+    FOREIGN KEY (id_justificante) REFERENCES justificante(id_justificante) ON DELETE CASCADE
+  )`);
+
   // Talleres de los alumnos: el código de alumnos y materias ya los usa (el esquema original no los traía)
   await pool.query(`CREATE TABLE IF NOT EXISTS alumno_talleres (
     id_alumno INT NOT NULL,

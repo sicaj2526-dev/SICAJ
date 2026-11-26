@@ -14,6 +14,8 @@ const { asegurarEsquemaQR } = require('./src/utils/qr');
 const { asegurarEsquemaRecuperacion } = require('./src/controllers/recuperacionController');
 
 const app = express();
+// Detrás de un hosting (Render, etc.) la IP real llega en X-Forwarded-For: define TRUST_PROXY=1 en el .env del hosting
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 
 app.use(cors());
 app.use(express.json());
