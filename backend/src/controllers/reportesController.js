@@ -46,21 +46,29 @@ async function generarPdf(req, res) {
     };
 
   } else if (tipo === 'justificantes_alumno') {
+    // Estructura FIJA: todas las columnas aparecen siempre (fecha de inicio, fecha de fin y fecha y hora de solicitud)
     const [rows] = await pool.query(
-      `SELECT a.nombres, a.apellido_paterno, a.numero_control, j.folio,
-              DATE_FORMAT(j.fecha_inicio, '%Y-%m-%d') AS fecha_inicio, DATE_FORMAT(j.fecha_fin, '%Y-%m-%d') AS fecha_fin, j.estatus
-       FROM justificante j JOIN alumno a ON a.id_alumno = j.id_alumno
+      `SELECT j.folio, a.nombres, a.apellido_paterno, a.numero_control,
+              CONCAT(COALESCE(gd.nombre, ''), COALESCE(g.letra, '')) AS grupo,
+              DATE_FORMAT(j.fecha_inicio, '%Y-%m-%d') AS fecha_inicio, DATE_FORMAT(j.fecha_fin, '%Y-%m-%d') AS fecha_fin,
+              DATE_FORMAT(j.fecha_creacion, '%Y-%m-%d %H:%i') AS solicitado, j.estatus
+       FROM justificante j
+       JOIN alumno a ON a.id_alumno = j.id_alumno
+       LEFT JOIN grupo g ON g.id_grupo = a.id_grupo
+       LEFT JOIN grado gd ON gd.id_grado = g.id_grado
        WHERE j.fecha_inicio BETWEEN ? AND ?
-       ORDER BY j.fecha_inicio DESC`, [fecha_inicio, fecha_fin]);
+       ORDER BY j.fecha_creacion, j.id_justificante`, [fecha_inicio, fecha_fin]);
     const por = rows.reduce((acc, r) => { acc[r.estatus] = (acc[r.estatus] || 0) + 1; return acc; }, {});
+    const fechaHora = t => `${fmtFecha(t.slice(0, 10))} ${t.slice(11, 16)}`;
     construir = pdf => {
       pdf.parrafo(`Total de justificantes: ${rows.length}     Aprobados: ${por.Aprobado || 0}     Pendientes: ${por.Pendiente || 0}     Rechazados: ${por.Rechazado || 0}`, { negrita: true });
-      pdf.tabla(['Alumno', 'No. de control', 'Folio', 'Periodo justificado', 'Estatus'],
+      pdf.parrafo('Se listan los justificantes cuya fecha de inicio está en el periodo, ordenados por fecha y hora de solicitud.', { tam: 8.5, color: '#555' });
+      pdf.tabla(['Folio', 'Alumno', 'No. control', 'Grupo', 'Fecha inicio', 'Fecha fin', 'Solicitado', 'Estatus'],
         rows.map(r => [
-          `${r.nombres} ${r.apellido_paterno}`, r.numero_control, r.folio,
-          r.fecha_inicio === r.fecha_fin ? fmtFecha(r.fecha_inicio) : `${fmtFecha(r.fecha_inicio)} al ${fmtFecha(r.fecha_fin)}`,
-          r.estatus
-        ]), [28, 16, 16, 26, 14]);
+          r.folio, `${r.nombres} ${r.apellido_paterno}`, r.numero_control, r.grupo || '—',
+          fmtFecha(r.fecha_inicio), fmtFecha(r.fecha_fin), fechaHora(r.solicitado),
+          { texto: r.estatus, color: r.estatus === 'Rechazado' ? ROJO : r.estatus === 'Pendiente' ? AMBAR : '#1e7e34' }
+        ]), [16, 19, 10, 7, 12, 12, 16, 12]);
     };
 
   } else {
@@ -92,7 +100,8 @@ async function generarPdf(req, res) {
     titulo: definicion.nombre,
     desde: fecha_inicio,
     hasta: fecha_fin,
-    nombreArchivo: `reporte-${tipo}-${fecha_inicio}_${fecha_fin}.pdf`
+    nombreArchivo: `reporte-${tipo}-${fecha_inicio}_${fecha_fin}.pdf`,
+    horizontal: tipo === 'justificantes_alumno'   // 8 columnas: se imprime en hoja horizontal
   }, res);
   construir(pdf);
   pdf.finalizar();

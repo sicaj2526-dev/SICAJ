@@ -178,7 +178,9 @@ async function cargarDashboard() {
     mostrarBloque('panel-escuela', !esDocente);
     mostrarBloque('panel-docente', esDocente);
     try {
-        const d = await apiFetch('/dashboard');
+        const per = (document.getElementById('periodo-incidencias') || {}).value || 'semana';
+        const perJ = (document.getElementById('periodo-justificantes') || {}).value || 'mes';
+        const d = await apiFetch(esDocente ? '/dashboard' : `/dashboard?periodo=${per}&periodo_justificantes=${perJ}`);
         mostrarAvisoSuspension(d.suspension_hoy);
         if (esDocente) renderPanelDocente(d); else renderPanelEscuela(d);
     } catch (err) {
@@ -194,7 +196,8 @@ function renderPanelEscuela(d) {
     document.getElementById('stat-ret-hoy').textContent = d.retardos_hoy;
     document.getElementById('stat-inas-semana').textContent = d.inasistencias_semana;
     const rango = document.getElementById('chart-semana-rango');
-    if (rango) rango.textContent = `Semana del ${fechaDMA(d.semana.desde)} a hoy (${fechaDMA(d.semana.hasta)})`;
+    const nombres = { semana: 'Semana actual', mes: 'Mes actual', anio: 'Año actual' };
+    if (rango && d.periodo) rango.textContent = `${nombres[d.periodo.tipo]}: del ${fechaDMA(d.periodo.desde)} al ${fechaDMA(d.periodo.hasta)}`;
     initCharts(d.incidencias_docentes, d.justificantes_alumnos);
 }
 
@@ -214,6 +217,7 @@ function renderPanelDocente(d) {
             <td>${x.dia}<br><small>${fechaDMA(x.fecha)}</small></td>
             <td>${x.jornada ? `${x.jornada.inicio} - ${x.jornada.fin}` : '—'}</td>
             <td>${x.hora_entrada || '—'}</td>
+            <td>${x.hora_salida || '—'}${x.estatus_salida ? `<br><small>${x.estatus_salida === 'CUMPLIDA' ? 'Jornada cumplida' : 'Salida anticipada'}</small>` : ''}</td>
             <td>${badgeAsistencia(x.estatus)}${x.automatica && x.estatus === 'INASISTENCIA' ? '<br><small>sin escanear el QR</small>' : ''}</td>
         </tr>`).join('');
 
@@ -225,8 +229,9 @@ function renderPanelDocente(d) {
                 <td>${escHtmlUI(j.alumno)}<br><small>${escHtmlUI(j.numero_control)}</small></td>
                 <td>${escHtmlUI(j.grupo)}</td>
                 <td>${escHtmlUI(j.materia)}<br><small>${j.hora}</small></td>
+                <td>${j.motivo ? escHtmlUI(j.motivo) : '—'}</td>
             </tr>`).join('')
-        : '<tr><td colspan="4">No hay justificantes aprobados para tus grupos en estos días.</td></tr>';
+        : '<tr><td colspan="5">No hay justificantes aprobados para tus grupos en estos días.</td></tr>';
 }
 
 function escHtmlUI(t) {

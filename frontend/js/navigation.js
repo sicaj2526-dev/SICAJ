@@ -39,6 +39,7 @@ function reiniciarSeccionCiclos() {
     sec.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
     sec.querySelectorAll('.tab-panel').forEach((p, i) => p.classList.toggle('active', i === 0));
     limpiarFormularios(sec);
+    if (typeof ajustarFechasCiclo === 'function') ajustarFechasCiclo();
 }
 
 let pestanaActual = null;

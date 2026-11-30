@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const pool = require('../config/db');
 const { genNumeroControl, genPassword, genIdentificadorTutor } = require('../utils/generators');
 const { registrarBitacora } = require('../middleware/bitacora');
-const { validarCurp, validarCorreo, validarTelefono } = require('../utils/validators');
+const { validarCurp, motivoCurpInvalida, validarCorreo, validarTelefono } = require('../utils/validators');
 
 const CAMPOS_ALUMNO = [
   'nombres', 'apellido_paterno', 'apellido_materno', 'curp', 'sexo', 'fecha_nacimiento',
@@ -20,8 +20,8 @@ function validar(body) {
       return 'Complete este campo';
     }
   }
-  if (!validarCurp(body.curp)) return 'Ingrese una CURP válida de 18 caracteres';
-  if (!validarCurp(body.tutor_curp)) return 'Ingrese una CURP válida de 18 caracteres para el tutor';
+  if (!validarCurp(body.curp)) return `CURP del alumno: ${motivoCurpInvalida(body.curp)}`;
+  if (!validarCurp(body.tutor_curp)) return `CURP del tutor: ${motivoCurpInvalida(body.tutor_curp)}`;
   if (!['M', 'F'].includes(body.sexo)) return 'Seleccione una opción';
   if (!body.fecha_nacimiento) return 'Seleccione una fecha de nacimiento';
   if (!['Padre', 'Madre', 'Tutor Legal'].includes(body.tutor_parentesco)) return 'Seleccione una opción';

@@ -25,4 +25,14 @@ const pool = mysql.createPool({
   queueLimit: 0
 });
 
+// La base de datos (en la nube suele estar en UTC) debe usar la misma zona horaria que el servidor (TZ),
+// para que NOW(), CURDATE() y las fechas de solicitud coincidan con la hora real de la escuela.
+const minutosUTC = -new Date().getTimezoneOffset();
+const signo = minutosUTC < 0 ? '-' : '+';
+const absoluto = Math.abs(minutosUTC);
+const desfase = `${signo}${String(Math.floor(absoluto / 60)).padStart(2, '0')}:${String(absoluto % 60).padStart(2, '0')}`;
+pool.pool.on('connection', conexion => {
+  conexion.query(`SET time_zone = '${desfase}'`, () => {});
+});
+
 module.exports = pool;

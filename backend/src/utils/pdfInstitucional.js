@@ -28,9 +28,10 @@ function fmtFechaHora(d) {
   return `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 }
 
-function crearReporte({ titulo, desde, hasta, nombreArchivo = 'reporte.pdf' }, res) {
+function crearReporte({ titulo, desde, hasta, nombreArchivo = 'reporte.pdf', horizontal = false }, res) {
   const doc = new PDFDocument({
     size: 'LETTER',
+    layout: horizontal ? 'landscape' : 'portrait',
     margins: { top: 40, bottom: 75, left: 50, right: 50 },
     bufferPages: true,
     info: { Title: titulo, Author: 'SICAJ', Subject: `${INSTITUCION.nombre} — ${titulo}` }

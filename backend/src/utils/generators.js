@@ -16,8 +16,13 @@ function genPassword(base) {
   return `${base}${num}`;
 }
 
+// Folio corto y fácil de dictar o buscar: JUS-7K3QXD (sin letras ni números que se confunden: 0/O, 1/I/L)
+const ALFABETO_FOLIO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function genFolio() {
-  return `JUS-${Date.now()}`;
+  const crypto = require('crypto');
+  let codigo = '';
+  for (let i = 0; i < 6; i++) codigo += ALFABETO_FOLIO[crypto.randomInt(ALFABETO_FOLIO.length)];
+  return `JUS-${codigo}`;
 }
 
 function genIdentificadorTutor() {

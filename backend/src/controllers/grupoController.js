@@ -27,12 +27,16 @@ async function obtener(req, res) {
 
 async function crear(req, res) {
   const id_grado = req.body.id_grado || req.body.grado;
-  const letra = req.body.letra || req.body.grupo;
+  const letra = String(req.body.letra || req.body.grupo || '').trim().toUpperCase();
   const turno = req.body.turno;
   const id_ciclo = req.body.id_ciclo || req.body.ciclo_id;
 
   if (!id_grado || !letra || !turno || !id_ciclo) {
     return res.status(400).json({ error: 'Grado, letra, turno y ciclo escolar son obligatorios' });
+  }
+
+  if (!/^[A-F]$/.test(letra)) {
+    return res.status(400).json({ error: 'La letra del grupo debe ser de la A a la F' });
   }
 
   const [duplicado] = await pool.query(
@@ -53,6 +57,10 @@ async function crear(req, res) {
 
 async function actualizar(req, res) {
   const campos = ['id_grado', 'letra', 'turno', 'id_ciclo'];
+  if (req.body.letra !== undefined) {
+    req.body.letra = String(req.body.letra).trim().toUpperCase();
+    if (!/^[A-F]$/.test(req.body.letra)) return res.status(400).json({ error: 'La letra del grupo debe ser de la A a la F' });
+  }
   const sets = [];
   const valores = [];
   for (const campo of campos) {

@@ -20,6 +20,7 @@ const CATALOGO = [
   { clave: 'justificantes.resolver', modulo: 'Justificantes', descripcion: 'Aprobar o rechazar justificantes' },
   { clave: 'suspensiones.ver', modulo: 'Suspensión de Clases', descripcion: 'Ver el calendario de suspensiones de clases' },
   { clave: 'suspensiones.gestionar', modulo: 'Suspensión de Clases', descripcion: 'Registrar y eliminar suspensiones de clases' },
+  { clave: 'justificantes.evidencia', modulo: 'Justificantes', descripcion: 'Ver la evidencia (archivo adjunto) de los justificantes: un Docente solo la ve de alumnos de sus grupos' },
   { clave: 'reportes.ver', modulo: 'Reportes', descripcion: 'Generar reportes en PDF' },
   { clave: 'permisos.gestionar', modulo: 'Permisos y Accesos', descripcion: 'Administrar los permisos de roles y de personas' }
 ];

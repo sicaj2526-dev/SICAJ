@@ -32,6 +32,43 @@ const etiquetasEnBarras = {
     }
 };
 
+/** Descarga una gráfica como imagen PNG (con fondo blanco, título y fecha). */
+function descargarGrafica(canvasId, nombreArchivo) {
+    const origen = document.getElementById(canvasId);
+    if (!origen || !origen.width || (origen.parentElement && origen.parentElement.style.display === 'none')) {
+        showToast('No hay una gráfica con datos para descargar.', 'info');
+        return;
+    }
+    const titulo = (origen.closest('.card')?.querySelector('h3')?.textContent || '').trim();
+    const hoy = new Date();
+    const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    const margen = 46;
+    const copia = document.createElement('canvas');
+    copia.width = origen.width;
+    copia.height = origen.height + margen * 2;
+    const ctx = copia.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, copia.width, copia.height);
+    ctx.fillStyle = '#1a2a6c';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(titulo, 20, 32);
+    ctx.drawImage(origen, 0, margen);
+    ctx.fillStyle = '#666';
+    ctx.font = '14px sans-serif';
+    ctx.fillText(`SICAJ · Escuela Secundaria Técnica Núm. 9 · ${fecha}`, 20, copia.height - 16);
+    copia.toBlob(blob => {
+        if (!blob) { showToast('No se pudo generar la imagen.', 'error'); return; }
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `${nombreArchivo}-${fecha}.png`;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }, 'image/png');
+}
+
 /** Etiqueta de estatus con color (A tiempo / Retardo / Inasistencia ...). */
 function badgeAsistencia(estatus) {
     const mapa = {

@@ -434,3 +434,24 @@ input[readonly], select[disabled], input[disabled] { background: #f2f2f2; cursor
 .stat-card .icono.rojo { color: var(--secondary); }
 .aq-badge.err { background: #fdecea; color: var(--secondary); }
 .aq-badge.neutral { background: #e8ecef; color: #6b7480; }
+
+/* ── Barras de herramientas (buscar / ordenar / periodo) ── */
+.barra-herramientas { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.barra-herramientas .form-group { margin: 0; flex: 1 1 200px; min-width: 180px; max-width: 340px; }
+.folio-chip { font-family: monospace; background: #eef2ff; color: var(--primary); border: 1px dashed #b7c3ee; padding: 3px 8px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+.folio-chip:hover { background: #dfe6ff; }
+.tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* ── Tablas en celular: cada fila se vuelve una tarjeta ── */
+@media (max-width: 720px) {
+    table.tabla-datos, .tabla-datos tbody, .tabla-datos tr, .tabla-datos td { display: block; width: 100%; }
+    .tabla-datos { border: none !important; }
+    .tabla-datos tr.fila-encabezado { display: none; }
+    .tabla-datos tr { border: 1px solid #dfe3ee; border-radius: 10px; margin: 0 0 10px; padding: 6px 12px; background: #fff; }
+    .tabla-datos td { border: none !important; padding: 6px 0 !important; display: flex; justify-content: space-between; align-items: center; gap: 14px; text-align: right; flex-wrap: wrap; }
+    .tabla-datos td::before { content: attr(data-label); font-weight: 700; color: var(--primary); text-align: left; flex: 0 0 38%; }
+    .tabla-datos td[data-label=""]::before { content: none; }
+    .tabla-datos td[data-label=""] { justify-content: center; text-align: center; }
+    .tabla-datos td.tabla-acciones { justify-content: flex-end; }
+    .barra-herramientas .form-group { max-width: none; }
+}

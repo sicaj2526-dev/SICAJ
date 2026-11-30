@@ -67,6 +67,11 @@ async function asegurarEsquemaQR() {
     const c = await existe('horario_clase', col);
     if (c && c.IS_NULLABLE === 'NO') await pool.query(`ALTER TABLE horario_clase MODIFY ${col} INT NULL`);
   }
+  // Borrar una hora del horario no debe estar bloqueado por asistencias ya escaneadas
+  const ref = await existe('asistencia_docente', 'id_horario_referencia');
+  if (ref && ref.IS_NULLABLE === 'NO') {
+    await pool.query('ALTER TABLE asistencia_docente MODIFY id_horario_referencia INT NULL');
+  }
   // Desde cuándo existe cada horario: evita contar inasistencias de días anteriores a que se asignara
   if (!await existe('horario_clase', 'fecha_creacion')) {
     await pool.query('ALTER TABLE horario_clase ADD COLUMN fecha_creacion TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP');

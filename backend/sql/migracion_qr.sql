@@ -24,6 +24,9 @@ UPDATE horario_clase h
   JOIN usuario u ON u.id_usuario = p.id_usuario
   SET h.fecha_creacion = u.fecha_creacion;
 
+-- 3b) Se puede borrar una hora del horario aunque ya tenga asistencias escaneadas
+ALTER TABLE asistencia_docente MODIFY id_horario_referencia INT NULL;
+
 -- 4) Token QR activo de un solo uso
 CREATE TABLE IF NOT EXISTS qr_tokens_activos (
   id INT AUTO_INCREMENT PRIMARY KEY,

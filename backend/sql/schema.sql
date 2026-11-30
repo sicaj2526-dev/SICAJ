@@ -98,7 +98,7 @@ CREATE TABLE asistencia_docente (
   fecha DATE NOT NULL,
   hora_entrada TIME,
   hora_salida TIME,
-  id_horario_referencia INT NOT NULL,
+  id_horario_referencia INT NULL,   -- se suelta (NULL) si se borra esa hora del horario
   estatus ENUM('PUNTUAL','RETARDO','FALTA') NOT NULL,
   estatus_salida ENUM('CUMPLIDA','ANTICIPADA') NULL,
   FOREIGN KEY (id_docente) REFERENCES personal(id_personal),

@@ -3,7 +3,7 @@ const pool = require('../config/db');
 const { genClaveEmpleado, genPassword } = require('../utils/generators');
 const { registrarBitacora } = require('../middleware/bitacora');
 const {
-  validarTexto, validarCurp, validarCorreo, validarTelefono, validarCodigoPostal
+  validarTexto, validarCurp, motivoCurpInvalida, validarCorreo, validarTelefono, validarCodigoPostal
 } = require('../utils/validators');
 
 const ROLES_PERSONAL = ['Docente', 'Director', 'Subdirector', 'Administrativo'];
@@ -36,7 +36,7 @@ function validar(b, { parcial = false } = {}) {
   if (b.nombres !== undefined && !validarTexto(b.nombres, 2, 100)) return 'El nombre solo debe contener letras';
   if (b.apellido_paterno !== undefined && !validarTexto(b.apellido_paterno)) return 'El apellido paterno solo debe contener letras';
   if (b.apellido_materno && !validarTexto(b.apellido_materno)) return 'El apellido materno solo debe contener letras';
-  if (b.curp !== undefined && !validarCurp(b.curp)) return 'La CURP no es válida (18 caracteres)';
+  if (b.curp !== undefined && !validarCurp(b.curp)) return `CURP: ${motivoCurpInvalida(b.curp)}`;
   if (b.correo_electronico !== undefined && !validarCorreo(b.correo_electronico)) return 'El correo electrónico no es válido';
   if (b.telefono !== undefined && !validarTelefono(b.telefono)) return 'El teléfono debe tener 10 dígitos';
   if (b.codigo_postal !== undefined && !validarCodigoPostal(b.codigo_postal)) return 'El código postal debe tener 5 dígitos';

@@ -23,6 +23,38 @@ async function guardarGrado(boton) {
     });
 }
 
+/* ── Ciclo escolar: el nombre se elige de una lista (2025-2026), no se escribe ── */
+function opcionesCiclos(incluir) {
+    const anio = new Date().getFullYear();
+    const lista = [];
+    for (let a = anio - 3; a <= anio + 2; a++) lista.push(`${a}-${a + 1}`);
+    if (incluir && !lista.includes(incluir)) lista.unshift(incluir);
+    return lista;
+}
+function llenarSelectCicloNombre() {
+    const sel = document.getElementById('ciclo-nombre');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">-- Seleccione el ciclo --</option>' + opcionesCiclos().map(c => `<option value="${c}">${c}</option>`).join('');
+}
+// Al elegir "2025-2026" las fechas solo pueden ser: inicio en 2025 y fin en 2026
+function ajustarFechasCiclo() {
+    const m = /^(\d{4})-(\d{4})$/.exec(val('ciclo-nombre'));
+    const ini = document.getElementById('ciclo-inicio'), fin = document.getElementById('ciclo-fin');
+    if (!m) { [ini, fin].forEach(i => { i.removeAttribute('min'); i.removeAttribute('max'); }); return; }
+    ini.min = `${m[1]}-01-01`; ini.max = `${m[1]}-12-31`;
+    fin.min = `${m[2]}-01-01`; fin.max = `${m[2]}-12-31`;
+    if (ini.value && ini.value.slice(0, 4) !== m[1]) ini.value = '';
+    if (fin.value && fin.value.slice(0, 4) !== m[2]) fin.value = '';
+}
+function errorFechasCiclo(nombre, inicio, fin) {
+    const m = /^(\d{4})-(\d{4})$/.exec(nombre);
+    if (!m) return 'Elija el ciclo escolar de la lista (por ejemplo 2025-2026).';
+    if (fin <= inicio) return 'La fecha de fin debe ser posterior a la fecha de inicio.';
+    if (inicio.slice(0, 4) !== m[1]) return `La fecha de inicio debe ser del año ${m[1]}.`;
+    if (fin.slice(0, 4) !== m[2]) return `La fecha de fin debe ser del año ${m[2]}.`;
+    return null;
+}
+
 async function guardarCiclo(boton) {
     const campos = ['ciclo-nombre', 'ciclo-inicio', 'ciclo-fin'];
     if (!requireFields(campos)) {
@@ -34,8 +66,9 @@ async function guardarCiclo(boton) {
         fecha_inicio: val('ciclo-inicio'),
         fecha_fin: val('ciclo-fin')
     };
-    if (payload.fecha_fin <= payload.fecha_inicio) {
-        showToast('La fecha de fin debe ser posterior a la fecha de inicio.', 'error');
+    const errorCiclo = errorFechasCiclo(payload.nombre, payload.fecha_inicio, payload.fecha_fin);
+    if (errorCiclo) {
+        showToast(errorCiclo, 'error');
         return;
     }
 
@@ -44,6 +77,7 @@ async function guardarCiclo(boton) {
             await apiFetch('/ciclos', { method: 'POST', body: JSON.stringify(payload) });
             showToast(`Ciclo "${payload.nombre}" registrado correctamente`, 'success');
             document.getElementById('ciclo-nombre').value = '';
+            ajustarFechasCiclo();
             document.getElementById('ciclo-inicio').value = '';
             document.getElementById('ciclo-fin').value = '';
             cargarCatalogos(); cargarListadosCatalogos();
@@ -181,7 +215,25 @@ async function guardarHorario(boton) {
 ================================================= */
 const FormVal = {
     soloLetras: (txt) => /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]{2,40}$/.test((txt || '').trim()),
-    curp: (txt) => /^[A-Z]{4}\d{6}[HM][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z\d]\d$/.test((txt || '').trim().toUpperCase()),
+    // Devuelve null si la CURP es válida o el motivo concreto por el que no lo es (igual que el servidor)
+    curpMotivo: (txt) => {
+        const c = String(txt || '').trim().toUpperCase();
+        if (!c) return 'Escribe la CURP';
+        if (c.length !== 18) return `La CURP debe tener 18 caracteres (escribiste ${c.length})`;
+        if (!/^[A-Z0-9]+$/.test(c)) return 'La CURP solo puede tener letras y números (sin espacios, guiones ni la letra Ñ)';
+        if (!/^[A-Z]{4}$/.test(c.slice(0, 4))) return 'Los primeros 4 caracteres de la CURP deben ser letras';
+        if (!/^\d{6}$/.test(c.slice(4, 10))) return 'Los caracteres 5 al 10 de la CURP son la fecha de nacimiento (AAMMDD) y deben ser números';
+        const mes = Number(c.slice(6, 8)), dia = Number(c.slice(8, 10));
+        const diasMes = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        if (mes < 1 || mes > 12 || dia < 1 || dia > diasMes[mes - 1]) return 'La fecha de nacimiento dentro de la CURP (caracteres 5 al 10) no es válida';
+        if (!/^[HMX]$/.test(c[10])) return 'El carácter 11 de la CURP es el sexo y debe ser H, M o X';
+        if (!/^[A-Z]{2}$/.test(c.slice(11, 13))) return 'Los caracteres 12 y 13 de la CURP son la entidad de nacimiento y deben ser letras (por ejemplo TL)';
+        if (!/^[B-DF-HJ-NP-TV-Z]{3}$/.test(c.slice(13, 16))) return 'Los caracteres 14 al 16 de la CURP deben ser consonantes (no pueden ser A, E, I, O ni U)';
+        if (!/^[A-Z0-9]$/.test(c[16])) return 'El carácter 17 de la CURP debe ser una letra o un número';
+        if (!/^\d$/.test(c[17])) return 'El último carácter de la CURP (dígito verificador) debe ser un número';
+        return null;
+    },
+    curp: (txt) => FormVal.curpMotivo(txt) === null,
     email: (txt) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((txt || '').trim()),
     telefono: (txt) => /^\d{10}$/.test((txt || '').trim()),
     cp: (txt) => /^\d{5}$/.test((txt || '').trim()),
@@ -224,7 +276,7 @@ async function guardarAlumno(boton) {
         return;
     }
     if (!FormVal.curp(val('al-curp'))) {
-        showToast('La CURP del alumno no es válida (18 caracteres con estructura reglamentaria).', 'error');
+        showToast('CURP del alumno: ' + FormVal.curpMotivo(val('al-curp')), 'error');
         document.getElementById('al-curp').focus();
         return;
     }
@@ -266,7 +318,7 @@ async function guardarAlumno(boton) {
         return;
     }
     if (!FormVal.curp(val('tu-curp'))) {
-        showToast('La CURP del tutor no es válida.', 'error');
+        showToast('CURP del tutor: ' + FormVal.curpMotivo(val('tu-curp')), 'error');
         document.getElementById('tu-curp').focus();
         return;
     }
@@ -393,7 +445,7 @@ async function guardarPersonal(boton) {
         return;
     }
     if (!FormVal.curp(val('pe-curp'))) {
-        showToast('La CURP ingresada no es válida (debe tener 18 caracteres reglamentarios).', 'error');
+        showToast('CURP: ' + FormVal.curpMotivo(val('pe-curp')), 'error');
         document.getElementById('pe-curp').focus();
         return;
     }
@@ -626,7 +678,7 @@ function abrirEdicionCatalogo(tipo, id) {
             campoEdit('edit-nivel', 'Nivel Educativo', g.nivel_educativo, 'text', 'maxlength="20"'));
     } else if (tipo === 'ciclo') {
         const c = ciclosCache.find(x => x.id_ciclo === id);
-        abrirModalEdicion('Editar Ciclo Escolar', campoEdit('edit-nombre', 'Nombre', c.nombre, 'text', 'maxlength="20"') +
+        abrirModalEdicion('Editar Ciclo Escolar', selectEdit('edit-nombre', 'Ciclo escolar', opcionesCiclos(c.nombre).map(n => ({ v: n, t: n })), c.nombre) +
             campoEdit('edit-inicio', 'Fecha Inicio', String(c.fecha_inicio).slice(0, 10), 'date') +
             campoEdit('edit-fin', 'Fecha Fin', String(c.fecha_fin).slice(0, 10), 'date'));
     } else if (tipo === 'materia') {
@@ -641,7 +693,7 @@ function abrirEdicionCatalogo(tipo, id) {
         const g = gruposCache.find(x => x.id_grupo === id);
         abrirModalEdicion('Editar Grupo',
             selectEdit('edit-grado', 'Grado', gradosCache.map(x => ({ v: x.id_grado, t: x.nombre })), g.id_grado) +
-            campoEdit('edit-letra', 'Letra', g.letra, 'text', 'maxlength="1"') +
+            selectEdit('edit-letra', 'Letra', ['A', 'B', 'C', 'D', 'E', 'F'].map(l => ({ v: l, t: l })), g.letra) +
             selectEdit('edit-turno', 'Turno', [{ v: 'Matutino', t: 'Matutino' }, { v: 'Vespertino', t: 'Vespertino' }], g.turno) +
             selectEdit('edit-ciclo', 'Ciclo Escolar', ciclosCache.map(x => ({ v: x.id_ciclo, t: x.nombre })), g.id_ciclo));
     }
@@ -710,7 +762,8 @@ async function guardarEdicion(boton) {
             } else if (tipo === 'grado') {
                 await apiFetch(`/grados/${id}`, { method: 'PUT', body: JSON.stringify({ nombre: val('edit-nombre'), nivel_educativo: val('edit-nivel') }) });
             } else if (tipo === 'ciclo') {
-                if (val('edit-fin') <= val('edit-inicio')) throw new Error('Verifique las fechas capturadas');
+                const errorCiclo = errorFechasCiclo(val('edit-nombre'), val('edit-inicio'), val('edit-fin'));
+                if (errorCiclo) throw new Error(errorCiclo);
                 await apiFetch(`/ciclos/${id}`, { method: 'PUT', body: JSON.stringify({ nombre: val('edit-nombre'), fecha_inicio: val('edit-inicio'), fecha_fin: val('edit-fin') }) });
             } else if (tipo === 'materia') {
                 const esTaller = document.getElementById('edit-es-taller') ? (document.getElementById('edit-es-taller').checked ? 1 : 0) : 0;
@@ -743,47 +796,104 @@ function badgeEstatus(estatus) {
     return `<span class="badge-estatus" style="background:${colores[estatus] || '#999'}">${estatus}</span>`;
 }
 
+/* Formatos y utilidades de la pantalla de justificantes */
+function fechaHoraJust(txt) {
+    if (!txt) return '—';
+    const t = String(txt);
+    return `${fechaDMA(t.slice(0, 10))} ${t.slice(11, 16)}`;
+}
+function coincideJustificante(r, texto) {
+    const q = String(texto || '').trim().toLowerCase();
+    if (!q) return true;
+    return String(r.folio).toLowerCase().includes(q)
+        || `${r.nombres} ${r.apellido_paterno}`.toLowerCase().includes(q)
+        || String(r.numero_control || '').toLowerCase().includes(q);
+}
+function celdaFolio(folio) {
+    return `<button type="button" class="folio-chip" title="Clic para copiar el folio" onclick="copiarFolio('${escHtmlUI(folio)}')">${escHtmlUI(folio)}</button>`;
+}
+async function copiarFolio(folio) {
+    try {
+        await navigator.clipboard.writeText(folio);
+        showToast(`Folio ${folio} copiado`, 'success');
+    } catch (e) {
+        showToast(`Folio: ${folio}`, 'info');
+    }
+}
+function botonEvidencia(r) {
+    return r.puede_ver_evidencia
+        ? `<button class="btn btn-accent" style="padding:6px 10px;font-size:0.8rem;" onclick="verEvidencia(${r.id_justificante})"><i class="fas fa-paperclip"></i> Ver evidencia</button>`
+        : '—';
+}
+
+let justHistorialCache = [];
+let justBandejaCache = [];
+
 async function cargarHistorialJustificantes() {
     const tbody = document.getElementById('justificantes-historial-tbody');
     if (!tbody) return;
+    const orden = (document.getElementById('just-hist-orden') || {}).value === 'antiguos' ? 'antiguos' : 'recientes';
     try {
-        const registros = await apiFetch('/justificantes');
-        tbody.innerHTML = registros.map(r => `
-            <tr>
-                <td>${r.folio}</td>
-                <td>${r.nombres} ${r.apellido_paterno}</td>
-                <td>${badgeEstatus(r.estatus)}</td>
-                <td>${String(r.fecha_inicio).slice(0, 10)}</td>
-                <td>${r.comentario_resolucion || '—'}</td>
-            </tr>`).join('') || '<tr><td colspan="5">Sin justificantes registrados</td></tr>';
+        justHistorialCache = await apiFetch(`/justificantes?orden=${orden}`);
+        filtrarHistorialJustificantes();
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="5">${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9">${escHtmlUI(err.message)}</td></tr>`;
     }
+}
+
+function filtrarHistorialJustificantes() {
+    const tbody = document.getElementById('justificantes-historial-tbody');
+    if (!tbody) return;
+    const q = (document.getElementById('just-hist-buscar') || {}).value;
+    const filas = justHistorialCache.filter(r => coincideJustificante(r, q));
+    tbody.innerHTML = filas.map(r => `
+        <tr>
+            <td>${celdaFolio(r.folio)}</td>
+            <td>${escHtmlUI(r.nombres)} ${escHtmlUI(r.apellido_paterno)}</td>
+            <td>${fechaDMA(r.fecha_inicio)}</td>
+            <td>${fechaDMA(r.fecha_fin)}</td>
+            <td>${fechaHoraJust(r.fecha_creacion)}</td>
+            <td>${r.motivo ? escHtmlUI(r.motivo) : '—'}</td>
+            <td>${badgeEstatus(r.estatus)}</td>
+            <td>${r.comentario_resolucion ? escHtmlUI(r.comentario_resolucion) : '—'}</td>
+            <td class="tabla-acciones">${botonEvidencia(r)}</td>
+        </tr>`).join('') || `<tr><td colspan="9">${q ? 'Ningún justificante coincide con la búsqueda' : 'Sin justificantes registrados'}</td></tr>`;
 }
 
 async function cargarBandejaJustificantes() {
     const tbody = document.getElementById('justificantes-bandeja-tbody');
     if (!tbody) return;
     const filtro = (document.getElementById('filtro-just-estatus') || {}).value;
+    const orden = (document.getElementById('just-band-orden') || {}).value === 'antiguos' ? 'antiguos' : 'recientes';
     try {
-        const registros = await apiFetch('/justificantes' + (filtro ? `?estatus=${filtro}` : ''));
-        tbody.innerHTML = registros.map(r => `
-            <tr>
-                <td>${r.folio}</td>
-                <td>${r.nombres} ${r.apellido_paterno}</td>
-                <td>${String(r.fecha_inicio).slice(0, 10)} a ${String(r.fecha_fin).slice(0, 10)}</td>
-                <td>${r.motivo}</td>
-                <td>${badgeEstatus(r.estatus)}</td>
-                <td>${r.comentario_resolucion || '—'}</td>
-                <td class="tabla-acciones">
-                    <button class="btn btn-accent" style="padding:6px 10px;font-size:0.8rem;" onclick="verEvidencia(${r.id_justificante})">Evidencia</button>
-                    <button class="icon-btn aprobar" title="Aprobar" ${r.estatus === 'Aprobado' ? 'disabled' : ''} onclick="resolverJustificante(this, ${r.id_justificante}, 'Aprobado')">✓</button>
-                    <button class="icon-btn rechazar" title="Rechazar" ${r.estatus === 'Rechazado' ? 'disabled' : ''} onclick="resolverJustificante(this, ${r.id_justificante}, 'Rechazado')">✗</button>
-                </td>
-            </tr>`).join('') || '<tr><td colspan="7">Sin justificantes registrados</td></tr>';
+        justBandejaCache = await apiFetch(`/justificantes?orden=${orden}` + (filtro ? `&estatus=${filtro}` : ''));
+        filtrarBandejaJustificantes();
     } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="7">${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9">${escHtmlUI(err.message)}</td></tr>`;
     }
+}
+
+function filtrarBandejaJustificantes() {
+    const tbody = document.getElementById('justificantes-bandeja-tbody');
+    if (!tbody) return;
+    const q = (document.getElementById('just-band-buscar') || {}).value;
+    const filas = justBandejaCache.filter(r => coincideJustificante(r, q));
+    tbody.innerHTML = filas.map(r => `
+        <tr>
+            <td>${celdaFolio(r.folio)}</td>
+            <td>${escHtmlUI(r.nombres)} ${escHtmlUI(r.apellido_paterno)}</td>
+            <td>${fechaDMA(r.fecha_inicio)}</td>
+            <td>${fechaDMA(r.fecha_fin)}</td>
+            <td>${fechaHoraJust(r.fecha_creacion)}</td>
+            <td>${escHtmlUI(r.motivo)}</td>
+            <td>${badgeEstatus(r.estatus)}</td>
+            <td>${r.comentario_resolucion ? escHtmlUI(r.comentario_resolucion) : '—'}</td>
+            <td class="tabla-acciones">
+                ${botonEvidencia(r)}
+                <button class="icon-btn aprobar" title="Aprobar" ${r.estatus === 'Aprobado' ? 'disabled' : ''} onclick="resolverJustificante(this, ${r.id_justificante}, 'Aprobado')">✓</button>
+                <button class="icon-btn rechazar" title="Rechazar" ${r.estatus === 'Rechazado' ? 'disabled' : ''} onclick="resolverJustificante(this, ${r.id_justificante}, 'Rechazado')">✗</button>
+            </td>
+        </tr>`).join('') || `<tr><td colspan="9">${q ? 'Ningún justificante coincide con la búsqueda' : 'Sin justificantes registrados'}</td></tr>`;
 }
 
 async function resolverJustificante(boton, id, estatus) {
@@ -850,3 +960,6 @@ async function cambiarPassword(boton) {
         }
     });
 }
+
+// La lista de ciclos escolares (2023-2024 ... ) se llena al cargar la página
+llenarSelectCicloNombre();

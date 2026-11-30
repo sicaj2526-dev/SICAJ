@@ -148,23 +148,46 @@ const actualizar = async (req, res) => {
 };
 
 // ELIMINAR HORARIO (DELETE /horarios/:id)
+// Las asistencias ya escaneadas NO se borran ni bloquean el borrado: solo se suelta su referencia a la hora eliminada.
 const eliminar = async (req, res) => {
+  const { id } = req.params;
+  const conn = await pool.getConnection();
   try {
-    const { id } = req.params;
-    const [result] = await pool.query('DELETE FROM horario_clase WHERE id_horario = ?', [id]);
-
-    if (result.affectedRows === 0) {
+    await conn.beginTransaction();
+    const [horario] = await conn.query('SELECT id_horario, id_docente FROM horario_clase WHERE id_horario = ?', [id]);
+    if (horario.length === 0) {
+      await conn.rollback();
       return res.status(404).json({ error: 'Horario no encontrado' });
     }
+
+    try {
+      await conn.query('UPDATE asistencia_docente SET id_horario_referencia = NULL WHERE id_horario_referencia = ?', [id]);
+    } catch (err) {
+      if (err.code !== 'ER_BAD_NULL_ERROR') throw err;
+      // Base antigua donde la columna aún no admite NULL: se pasan a otra hora del mismo docente
+      const [otra] = await conn.query(
+        'SELECT id_horario FROM horario_clase WHERE id_docente = ? AND id_horario <> ? ORDER BY id_horario LIMIT 1',
+        [horario[0].id_docente, id]);
+      if (otra.length === 0) {
+        await conn.rollback();
+        return res.status(409).json({ error: 'No se puede eliminar la última hora de esta persona porque ya tiene asistencias registradas. Reinicia el servidor para actualizar la base de datos e inténtalo de nuevo.' });
+      }
+      await conn.query('UPDATE asistencia_docente SET id_horario_referencia = ? WHERE id_horario_referencia = ?', [otra[0].id_horario, id]);
+    }
+
+    await conn.query('DELETE FROM horario_clase WHERE id_horario = ?', [id]);
+    await conn.commit();
 
     if (typeof registrarBitacora === 'function' && req.user) {
       await registrarBitacora(req.user.id_usuario, 'ELIMINAR_HORARIO', `Eliminó horario id ${id}`);
     }
-
     return res.json({ mensaje: 'Horario eliminado correctamente' });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     console.error('Error al eliminar horario:', err);
     return res.status(500).json({ error: 'Error al eliminar el horario' });
+  } finally {
+    conn.release();
   }
 };
 

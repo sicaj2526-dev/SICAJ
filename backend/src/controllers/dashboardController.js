@@ -3,6 +3,13 @@ const { fechaLocal } = require('../utils/fechas');
 const { suspensionActiva } = require('../utils/suspensiones');
 const { lunesDe, sumarDias, diaDe, hhmm, calcularIncidencias, contar, idPersonalDe } = require('../utils/incidencias');
 
+/** Rango de fechas de un periodo del calendario: semana (lunes a hoy), mes (día 1 a hoy) o año (1 de enero a hoy). */
+function rangoPeriodo(tipo, hoy) {
+  if (tipo === 'mes') return { tipo: 'mes', desde: `${hoy.slice(0, 7)}-01`, hasta: hoy };
+  if (tipo === 'anio') return { tipo: 'anio', desde: `${hoy.slice(0, 4)}-01-01`, hasta: hoy };
+  return { tipo: 'semana', desde: lunesDe(hoy), hasta: hoy };
+}
+
 /** GET /api/dashboard — la escuela completa para Administrador/Directivos; solo "lo mío" para el Docente. */
 async function resumen(req, res) {
   if (req.user.nombre_rol === 'Docente') return resumenDocente(req, res);
@@ -26,8 +33,14 @@ async function resumenEscuela(req, res) {
   const semana = contar(items);
   const deHoy = contar(items.filter(i => i.fecha === hoy));
 
+  // La gráfica puede verse por semana, mes o año (las tarjetas siempre son de hoy y de la semana)
+  const periodo = rangoPeriodo(req.query.periodo, hoy);
+  const itemsPeriodo = periodo.tipo === 'semana'
+    ? items
+    : await calcularIncidencias({ desde: periodo.desde, hasta: periodo.hasta, roles: ['Docente'] });
+
   const porDocente = new Map();
-  items.forEach(i => {
+  itemsPeriodo.forEach(i => {
     if (i.estatus !== 'INASISTENCIA' && i.estatus !== 'RETARDO') return;
     const f = porDocente.get(i.id_personal) || { docente: i.persona, inasistencias: 0, retardos: 0 };
     if (i.estatus === 'INASISTENCIA') f.inasistencias++; else f.retardos++;
@@ -36,10 +49,12 @@ async function resumenEscuela(req, res) {
   const incidenciasDocentes = [...porDocente.values()]
     .sort((a, b) => (b.inasistencias + b.retardos) - (a.inasistencias + a.retardos) || a.docente.localeCompare(b.docente));
 
-  // "Permisos" de los alumnos = justificantes de inasistencia, por estatus (últimos 30 días)
+  // "Permisos" de los alumnos = justificantes de inasistencia, por estatus (semana, mes o año actual; por defecto el mes)
+  const periodoJ = rangoPeriodo(req.query.periodo_justificantes || 'mes', hoy);
   const [justif] = await pool.query(
     `SELECT estatus, COUNT(*) AS total FROM justificante
-     WHERE fecha_creacion >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY estatus`
+     WHERE fecha_creacion >= ? AND fecha_creacion < DATE_ADD(?, INTERVAL 1 DAY) GROUP BY estatus`,
+    [periodoJ.desde, periodoJ.hasta]
   );
   const por = Object.fromEntries(justif.map(r => [r.estatus, Number(r.total)]));
 
@@ -54,7 +69,9 @@ async function resumenEscuela(req, res) {
     inasistencias_semana: semana.inasistencias,
     retardos_semana: semana.retardos,
     semana: { desde: lunesDe(hoy), hasta: hoy },
+    periodo,
     incidencias_docentes: incidenciasDocentes,
+    justificantes_periodo: periodoJ,
     justificantes_alumnos: { pendientes: por.Pendiente || 0, aprobados: por.Aprobado || 0, rechazados: por.Rechazado || 0 }
   });
 }
@@ -84,7 +101,8 @@ async function resumenDocente(req, res) {
       automatica: it ? it.automatica : false,
       jornada: it ? it.jornada : null,
       hora_entrada: it ? hhmm(it.hora_entrada) : null,
-      hora_salida: it ? hhmm(it.hora_salida) : null
+      hora_salida: it ? hhmm(it.hora_salida) : null,
+      estatus_salida: it ? it.estatus_salida : null
     });
   }
 
@@ -118,7 +136,7 @@ async function justificantesAprobados(idPersonal, hoy) {
   const fin = sumarDias(hoy, 14);
   const [rows] = await pool.query(
     `SELECT j.folio, DATE_FORMAT(j.fecha_inicio, '%Y-%m-%d') AS fi, DATE_FORMAT(j.fecha_fin, '%Y-%m-%d') AS ff,
-            a.nombres, a.apellido_paterno, a.numero_control, gd.nombre AS grado, g.letra,
+            a.nombres, a.apellido_paterno, a.numero_control, j.motivo, gd.nombre AS grado, g.letra,
             h.dia_semana, h.hora_inicio, h.hora_fin, COALESCE(m.nombre, 'Clase') AS materia
      FROM justificante j
      JOIN alumno a ON a.id_alumno = j.id_alumno
@@ -144,6 +162,7 @@ async function justificantesAprobados(idPersonal, hoy) {
         grupo: `${r.grado}${r.letra}`,
         materia: r.materia,
         hora: `${hhmm(r.hora_inicio)} - ${hhmm(r.hora_fin)}`,
+        motivo: r.motivo,
         folio: r.folio
       });
     }

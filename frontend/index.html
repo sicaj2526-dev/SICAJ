@@ -142,15 +142,33 @@
                 </div>
                 <div class="card">
                     <h3>Incidencias por Docente (semana actual)</h3>
+                    <div class="barra-herramientas">
+                        <div class="form-group">
+                            <label>Periodo</label>
+                            <select id="periodo-incidencias" onchange="cargarDashboard()">
+                                <option value="semana">Semana actual</option><option value="mes">Mes actual</option><option value="anio">Año actual</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-accent" onclick="descargarGrafica('mainChart', 'incidencias-por-docente')"><i class="fas fa-download"></i> Descargar imagen</button>
+                    </div>
                     <p class="required-note" id="chart-semana-rango"></p>
                     <p class="required-note">Se cuenta como inasistencia cuando un docente tenía clase programada y ya pasó su tolerancia (o terminó su horario) sin escanear el código QR.</p>
                     <div style="position: relative; height: 340px;"><canvas id="mainChart"></canvas></div>
                     <p id="chart-vacio" style="display:none; color:#888; text-align:center; margin-top:10px;">Sin inasistencias ni retardos en lo que va de la semana.</p>
                 </div>
                 <div class="card">
-                    <h3>Permisos (Justificantes) de Alumnos — últimos 30 días</h3>
+                    <h3>Permisos (Justificantes) de Alumnos</h3>
+                    <div class="barra-herramientas">
+                        <div class="form-group">
+                            <label>Periodo</label>
+                            <select id="periodo-justificantes" onchange="cargarDashboard()">
+                                <option value="semana">Semana actual</option><option value="mes" selected>Mes actual</option><option value="anio">Año actual</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-accent" onclick="descargarGrafica('chartJustificantes', 'justificantes-de-alumnos')"><i class="fas fa-download"></i> Descargar imagen</button>
+                    </div>
                     <div style="position: relative; height: 340px;"><canvas id="chartJustificantes"></canvas></div>
-                    <p id="chart-justificantes-vacio" style="display:none; color:#888; text-align:center; margin-top:10px;">Sin justificantes registrados en los últimos 30 días.</p>
+                    <p id="chart-justificantes-vacio" style="display:none; color:#888; text-align:center; margin-top:10px;">Sin justificantes registrados en el periodo seleccionado.</p>
                 </div>
             </div>
 
@@ -170,6 +188,7 @@
                 </div>
                 <div class="card">
                     <h3>Esta semana y el ciclo escolar</h3>
+                    <div class="barra-herramientas"><button class="btn btn-accent" onclick="descargarGrafica('chartDocente', 'mis-asistencias')"><i class="fas fa-download"></i> Descargar imagen</button></div>
                     <p class="required-note" id="doc-ciclo-texto"></p>
                     <div style="position: relative; height: 300px;"><canvas id="chartDocente"></canvas></div>
                 </div>
@@ -177,7 +196,7 @@
                     <h3>Mi semana</h3>
                     <div style="overflow-x:auto;">
                         <table border="1" cellpadding="10" width="100%">
-                            <tr><th>Día</th><th>Mi jornada</th><th>Entrada</th><th>Estatus</th></tr>
+                            <tr><th>Día</th><th>Mi jornada</th><th>Entrada</th><th>Salida</th><th>Estatus</th></tr>
                             <tbody id="doc-semana-tbody"></tbody>
                         </table>
                     </div>
@@ -187,8 +206,8 @@
                     <p class="required-note">Estos alumnos tienen justificante aprobado en un día en que les das clase. No les pongas falta.</p>
                     <div style="overflow-x:auto;">
                         <table border="1" cellpadding="10" width="100%">
-                            <tr><th>Fecha</th><th>Alumno</th><th>Grupo</th><th>Materia y hora</th></tr>
-                            <tbody id="doc-justif-tbody"><tr><td colspan="4">Cargando...</td></tr></tbody>
+                            <tr><th>Fecha</th><th>Alumno</th><th>Grupo</th><th>Materia y hora</th><th>Motivo</th></tr>
+                            <tbody id="doc-justif-tbody"><tr><td colspan="5">Cargando...</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -209,7 +228,7 @@
                 <div class="card">
                     <h3>Registrar Ciclo Escolar</h3>
                     <div class="grid">
-                        <div class="form-group"><label>Nombre del Ciclo</label><input type="text" id="ciclo-nombre" placeholder="Ej. 2025-2026" maxlength="20"></div>
+                        <div class="form-group"><label>Nombre del Ciclo</label><select id="ciclo-nombre" onchange="ajustarFechasCiclo()"><option value="">-- Seleccione el ciclo --</option></select></div>
                         <div class="form-group"><label>Fecha Inicio</label><input type="date" id="ciclo-inicio"></div>
                         <div class="form-group"><label>Fecha Fin</label><input type="date" id="ciclo-fin"></div>
                     </div>
@@ -269,7 +288,7 @@
                                 <option value="3">3°</option>
                             </select>
                         </div>
-                        <div class="form-group"><label>Letra</label><input type="text" id="grupo-letra" maxlength="1" placeholder="A"></div>
+                        <div class="form-group"><label>Letra</label><select id="grupo-letra"><option value="">-- Letra --</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option></select></div>
                         <div class="form-group"><label>Turno</label>
                             <select id="grupo-turno"><option value="">-- Seleccione --</option><option>Matutino</option><option>Vespertino</option></select>
                         </div>
@@ -565,23 +584,47 @@
             <div class="card" data-permiso="justificantes.resolver">
                 <h3>Bandeja de Justificantes</h3>
                 <p class="required-note">Usa <b style="color:var(--success)">✓</b> para aprobar o <b style="color:var(--secondary)">✗</b> para rechazar. Puedes agregar un comentario opcional y corregir una resolución en cualquier momento.</p>
-                <div class="form-group" style="max-width: 260px;">
-                    <label>Filtrar por estatus</label>
-                    <select id="filtro-just-estatus" onchange="cargarBandejaJustificantes()">
-                        <option value="">Todos</option><option>Pendiente</option><option>Aprobado</option><option>Rechazado</option>
-                    </select>
+                <div class="barra-herramientas">
+                    <div class="form-group">
+                        <label>Buscar por folio, alumno o No. de control</label>
+                        <input type="search" id="just-band-buscar" placeholder="Ej. JUS-1234" oninput="filtrarBandejaJustificantes()">
+                    </div>
+                    <div class="form-group">
+                        <label>Filtrar por estatus</label>
+                        <select id="filtro-just-estatus" onchange="cargarBandejaJustificantes()">
+                            <option value="">Todos</option><option>Pendiente</option><option>Aprobado</option><option>Rechazado</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Orden de solicitud</label>
+                        <select id="just-band-orden" onchange="cargarBandejaJustificantes()">
+                            <option value="recientes">Más recientes primero</option><option value="antiguos">Más antiguos primero</option>
+                        </select>
+                    </div>
                 </div>
                 <table border="1" cellpadding="10" width="100%">
-                    <tr><th>Folio</th><th>Alumno</th><th>Fechas</th><th>Motivo</th><th>Estatus</th><th>Comentario</th><th>Acciones</th></tr>
-                    <tbody id="justificantes-bandeja-tbody"><tr><td colspan="6">Cargando...</td></tr></tbody>
+                    <tr><th>Folio</th><th>Alumno</th><th>Fecha inicio</th><th>Fecha fin</th><th>Solicitado</th><th>Motivo</th><th>Estatus</th><th>Comentario</th><th>Acciones</th></tr>
+                    <tbody id="justificantes-bandeja-tbody"><tr><td colspan="9">Cargando...</td></tr></tbody>
                 </table>
             </div>
 
             <div class="card" data-roles="Docente,Padre_Tutor,Alumno">
                 <h3>Historial de Justificantes</h3>
+                <div class="barra-herramientas">
+                    <div class="form-group">
+                        <label>Buscar por folio</label>
+                        <input type="search" id="just-hist-buscar" placeholder="Ej. JUS-1234" oninput="filtrarHistorialJustificantes()">
+                    </div>
+                    <div class="form-group">
+                        <label>Orden de solicitud</label>
+                        <select id="just-hist-orden" onchange="cargarHistorialJustificantes()">
+                            <option value="recientes">Más recientes primero</option><option value="antiguos">Más antiguos primero</option>
+                        </select>
+                    </div>
+                </div>
                 <table border="1" cellpadding="10" width="100%">
-                    <tr><th>Folio</th><th>Alumno</th><th>Estatus</th><th>Fecha Inicio</th><th>Comentario</th></tr>
-                    <tbody id="justificantes-historial-tbody"><tr><td colspan="5">Cargando...</td></tr></tbody>
+                    <tr><th>Folio</th><th>Alumno</th><th>Fecha inicio</th><th>Fecha fin</th><th>Solicitado</th><th>Motivo</th><th>Estatus</th><th>Comentario</th><th>Evidencia</th></tr>
+                    <tbody id="justificantes-historial-tbody"><tr><td colspan="9">Cargando...</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -745,6 +788,7 @@
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script src="js/asistencia_qr.js"></script>
+    <script src="js/responsive.js"></script>
     <script src="js/permisos.js"></script>
     <script src="js/suspensiones.js"></script>
 </body>
