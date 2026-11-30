@@ -87,11 +87,11 @@ table {
 
 table th,
 table td {
-    padding: 9px 10px;
+    padding: 6px 6px;
     text-align: center;
     vertical-align: middle;
     border: 1px solid #e9ecef;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
 }
 
 table th {
@@ -440,8 +440,11 @@ input[readonly], select[disabled], input[disabled] { background: #f2f2f2; cursor
 .barra-herramientas .form-group { margin: 0; flex: 1 1 200px; min-width: 180px; max-width: 340px; }
 .folio-chip { font-family: monospace; background: #eef2ff; color: var(--primary); border: 1px dashed #b7c3ee; padding: 3px 8px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
 .folio-chip:hover { background: #dfe6ff; }
-.tabla-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabla-scroll { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .tabla-acciones { white-space: nowrap; }
+.tabla-acciones .icon-btn { width: 28px; height: 28px; font-size: 0.85rem; margin-right: 3px; }
+.tabla-acciones .aq-mini, .tabla-acciones button { padding: 4px 7px; font-size: 0.75rem; }
+.folio-chip { font-size: 0.75rem; padding: 2px 5px; }
 
 /* ── Tablas en celular: cada fila se vuelve una tarjeta ── */
 @media (max-width: 720px) {
