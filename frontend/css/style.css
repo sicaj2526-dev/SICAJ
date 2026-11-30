@@ -11,7 +11,7 @@
 body { background: var(--bg); display: flex; min-height: 100vh; }
 
 .sidebar { width: 280px; background: var(--primary); color: white; padding: 20px; position: fixed; height: 100vh; overflow-y: auto; display: none; }
-.main-content { margin-left: 280px; width: calc(100% - 280px); padding: 30px; display: none; }
+.main-content { margin-left: 280px; width: calc(100% - 280px); max-width: calc(100% - 280px); min-width: 0; padding: 30px; display: none; }
 
 #login-overlay { overflow-y: auto;
     position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -20,8 +20,7 @@ body { background: var(--bg); display: flex; min-height: 100vh; }
 }
 .login-card { background: white; padding: 40px; border-radius: 15px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
 
-.card { background: var(--white); border-radius: 12px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 25px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+.card { background: var(--white); border-radius: 12px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 25px; max-width: 100%; overflow-x: hidden; }.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; }
 .form-group { margin-bottom: 15px; }
 .form-group label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.85rem; color: #444; }
@@ -88,10 +87,11 @@ table {
 
 table th,
 table td {
-    padding: 12px 15px;
-    text-align: center;         /* Centra horizontalmente el texto y elementos */
-    vertical-align: middle;     /* Centra verticalmente */
-    border: 1px solid #e9ecef;  /* Borde tenue */
+    padding: 9px 10px;
+    text-align: center;
+    vertical-align: middle;
+    border: 1px solid #e9ecef;
+    font-size: 0.85rem;
 }
 
 table th {
@@ -440,7 +440,8 @@ input[readonly], select[disabled], input[disabled] { background: #f2f2f2; cursor
 .barra-herramientas .form-group { margin: 0; flex: 1 1 200px; min-width: 180px; max-width: 340px; }
 .folio-chip { font-family: monospace; background: #eef2ff; color: var(--primary); border: 1px dashed #b7c3ee; padding: 3px 8px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
 .folio-chip:hover { background: #dfe6ff; }
-.tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabla-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabla-acciones { white-space: nowrap; }
 
 /* ── Tablas en celular: cada fila se vuelve una tarjeta ── */
 @media (max-width: 720px) {
